@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Las Vegas — Pool Cleaner Zone Map</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:#f0f4f8;color:#1a2332;height:100vh;overflow:hidden}
+
+/* TOP BAR */
+.topbar{background:#1a2d4a;color:#fff;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(0,0,0,.25);z-index:20;position:relative}
+.tb-left{display:flex;align-items:center;gap:12px}
+.tb-icon{width:34px;height:34px;background:#2776C6;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.tb-title{font-size:15px;font-weight:700;letter-spacing:-.2px}
+.tb-sub{font-size:11px;color:#8ab0cc;margin-top:1px}
+.tb-right{display:flex;gap:8px}
+.tb-badge{background:rgba(255,255,255,.1);border-radius:6px;padding:4px 12px;font-size:12px;font-weight:500}
+.tb-badge b{color:#5aaff5;font-size:15px;margin-right:3px}
+
+/* LAYOUT */
+.body{display:flex;height:calc(100vh - 56px)}
+
+/* SIDEBAR */
+.sidebar{width:290px;flex-shrink:0;background:#fff;border-right:1px solid #e2e8f0;display:flex;flex-direction:column;overflow:hidden}
+.sb-head{padding:14px 16px 10px;border-bottom:1px solid #eef1f5;background:#f8fafc}
+.sb-head h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#64748b;margin-bottom:8px}
+.search-wrap{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:6px 10px}
+.search-wrap input{border:none;outline:none;font-size:12px;font-family:inherit;color:#1e293b;flex:1;background:transparent}
+.search-wrap input::placeholder{color:#94a3b8}
+
+/* COMPANY LIST */
+#view-cos{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.co-list{overflow-y:auto;flex:1}
+.co-item{display:flex;align-items:center;gap:9px;padding:10px 16px;cursor:pointer;border-left:3px solid transparent;transition:background .1s}
+.co-item:hover{background:#f8fafc}
+.co-item.active{background:#eff6ff;border-left-color:var(--c)}
+.co-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 2px rgba(0,0,0,.07)}
+.co-name{font-size:12px;font-weight:600;flex:1;line-height:1.35;color:#1e293b}
+.co-badge{font-size:11px;font-weight:700;background:#f1f5f9;color:#64748b;border-radius:10px;padding:2px 8px;min-width:26px;text-align:center}
+.co-item.active .co-badge{background:var(--c);color:#fff}
+
+/* PROPERTY LIST */
+#view-props{flex:1;overflow:hidden;display:none;flex-direction:column}
+.back-btn{display:flex;align-items:center;gap:7px;padding:9px 16px;border-bottom:1px solid #e2e8f0;cursor:pointer;font-size:12px;font-weight:600;color:#2776C6;background:#f8fafc;transition:background .1s}
+.back-btn:hover{background:#eff6ff}
+.co-header{padding:12px 16px;border-bottom:1px solid #eef1f5}
+.co-header-name{font-size:14px;font-weight:700;margin-bottom:6px}
+.co-stats{display:flex;flex-wrap:wrap;gap:6px}
+.co-stat{font-size:11px;background:#f1f5f9;border-radius:6px;padding:3px 9px;color:#475569}
+.co-stat b{color:#1e293b;font-weight:700}
+.prop-list{overflow-y:auto;flex:1}
+.prop-item{padding:9px 16px;border-bottom:1px solid #f1f5f9;cursor:pointer;transition:background .1s}
+.prop-item:hover{background:#f8fafc}
+.prop-item.hl{background:#eff6ff}
+.prop-addr{font-size:12px;font-weight:600;color:#1e293b;line-height:1.35}
+.prop-meta{font-size:11px;color:#94a3b8;margin-top:3px}
+.prop-code{display:inline-block;background:#f1f5f9;color:#64748b;border-radius:4px;padding:1px 5px;font-size:10px;font-weight:700;margin-right:4px}
+
+/* MAP */
+.map-wrap{flex:1;position:relative;overflow:hidden;background:#d4e6c8}
+#mapCanvas{display:block}
+.map-btns{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:7px;z-index:5}
+.map-btn{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:500;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.07);display:flex;align-items:center;gap:6px;color:#475569;font-family:inherit;transition:background .1s}
+.map-btn:hover,.map-btn.on{background:#eff6ff;color:#2776C6;border-color:#bfd6f0}
+.tip{position:absolute;z-index:50;background:#fff;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,.13);padding:11px 14px;pointer-events:none;opacity:0;transition:opacity .15s;min-width:210px;max-width:270px;border-left:4px solid #ccc}
+.tip-co{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
+.tip-addr{font-size:13px;font-weight:700;color:#1e293b;line-height:1.35;margin-bottom:4px}
+.tip-type{font-size:11px;color:#64748b}
+.tip-code{font-size:10px;color:#94a3b8;margin-top:3px}
+.foot{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(26,45,74,.8);color:#fff;font-size:11px;padding:5px 16px;border-radius:20px;pointer-events:none;white-space:nowrap;z-index:5}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:2px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="tb-left">
+    <div class="tb-icon">🏊</div>
+    <div>
+      <div class="tb-title">Las Vegas Pool Cleaner Zone Map</div>
+      <div class="tb-sub">Service Territory Optimization · Confidential</div>
+    </div>
+  </div>
+  <div class="tb-right">
+    <div class="tb-badge"><b id="tot"></b> Properties</div>
+    <div class="tb-badge"><b id="cos"></b> Companies</div>
+    <div class="tb-badge" id="datebadge"></div>
+  </div>
+</div>
+
+<div class="body">
+  <div class="sidebar">
+    <!-- Company view -->
+    <div id="view-cos">
+      <div class="sb-head">
+        <h2>Pool Cleaning Companies</h2>
+        <div class="search-wrap">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input id="srch" placeholder="Search address or code…" oninput="onSearch()">
+        </div>
+      </div>
+      <div class="co-list" id="coList"></div>
+    </div>
+
+    <!-- Property view -->
+    <div id="view-props">
+      <div class="back-btn" onclick="showAll()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
+        All Companies
+      </div>
+      <div class="co-header" id="coHeader"></div>
+      <div class="prop-list" id="propList"></div>
+    </div>
+  </div>
+
+  <div class="map-wrap" id="mapWrap">
+    <canvas id="mapCanvas"></canvas>
+    <div class="tip" id="tip"></div>
+    <div class="map-btns">
+      <button class="map-btn on" id="btnAll" onclick="showAll()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        Show All
+      </button>
+      <button class="map-btn" onclick="window.print()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        Print / PDF
+      </button>
+    </div>
+    <div class="foot">Hover a dot for details · Click company name to filter</div>
+  </div>
+</div>
+
+<script>
+/* ── DATA ──────────────────────────────────────────────────── */
+const PROPERTIES = [
+  {a:'3235 Lost Ridge Ct, N Las Vegas, NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Non-Heated Pool',code:'NVNV002',city:'North Las Vegas',lat:36.26446,lng:-115.12317},
+  {a:'2720 Orchid Moon Ct, N Las Vegas, NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Non-Heated Pool',code:'NVNV003',city:'North Las Vegas',lat:36.25942,lng:-115.12834},
+  {a:'1121 Egret Ct, North Las Vegas, NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV006',city:'North Las Vegas',lat:36.25515,lng:-115.13349},
+  {a:'2440 Seymour Court, North Las Vegas, NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Non-Heated Pool, Hot Tub',code:'NVNV008',city:'North Las Vegas',lat:36.25691,lng:-115.11851},
+  {a:'1908 Camino Carlos Rey, North Las Vegas NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV013',city:'North Las Vegas',lat:36.26696,lng:-115.12466},
+  {a:'2820 Hickey Ave, North Las Vegas, NV 89030',c:'Ricardo / Jenny (Rocca\'s)',t:'Non-Heated Pool',code:'NVNV019',city:'North Las Vegas',lat:36.211,lng:-115.10998},
+  {a:'3548 Empress Diamond Dr, North Las Vegas, NV 89030',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV026',city:'North Las Vegas',lat:36.20323,lng:-115.11614},
+  {a:'6239 Diazo St, North Las Vegas, NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Non-Heated Pool, Hot Tub',code:'NVNV041',city:'North Las Vegas',lat:36.26131,lng:-115.12113},
+  {a:'4317 Shannon Valley Dr, North Las Vegas, NV  89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV015',city:'North Las Vegas',lat:36.2574,lng:-115.12804},
+  {a:'641 Majestic Sky Dr, North Las Vegas, NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV045',city:'North Las Vegas',lat:36.2599,lng:-115.12131},
+  {a:'4818 Lone Vista Way, North Las Vegas, 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV048',city:'North Las Vegas',lat:36.27287,lng:-115.11335},
+  {a:'3624 Slapton Ave, North Las Vegas, NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV052',city:'North Las Vegas',lat:36.27083,lng:-115.12197},
+  {a:'4400 W Pageantry Falls Dr, North Las Vegas, NV, 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Non-Heated Pool, Hot Tub',code:'NVNV004',city:'North Las Vegas',lat:36.25462,lng:-115.11718},
+  {a:'4008 N Bola Dr, North Las Vegas, NV 89032',c:'Ricardo / Jenny (Rocca\'s)',t:'Hot Tub',code:'NVNV059',city:'North Las Vegas',lat:36.26189,lng:-115.14989},
+  {a:'5111 Blue Onion Circle, North Las Vegas, NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV062',city:'North Las Vegas',lat:36.26326,lng:-115.13393},
+  {a:'429 Don Pedro Cir, North Las Vegas, NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Non-Heated Pool',code:'NVNV064',city:'North Las Vegas',lat:36.26862,lng:-115.11447},
+  {a:'5117 Sierra Blanca Ln North Las Vegas, NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV065',city:'North Las Vegas',lat:36.25768,lng:-115.1283},
+  {a:'5021 Monte Del Sol Ln North Las Vegas, NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Non-Heated Pool',code:'NVNV067',city:'North Las Vegas',lat:36.25262,lng:-115.13164},
+  {a:'4736 Petersburg Ln, North Las Vegas, NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV068',city:'North Las Vegas',lat:36.27189,lng:-115.12297},
+  {a:'517 Count Ave North Las Vegas, NV 89030',c:'Ricardo / Jenny (Rocca\'s)',t:'Non-Heated Pool, Hot Tub',code:'NVNV069',city:'North Las Vegas',lat:36.21373,lng:-115.09829},
+  {a:'3214 Panamint Ct North Las Vegas, NV 89032',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV072',city:'North Las Vegas',lat:36.27977,lng:-115.14898},
+  {a:'3624 Sable Palm Ln, North Las Vegas, NV 89032',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV073',city:'North Las Vegas',lat:36.27359,lng:-115.14494},
+  {a:'1231 Wizard Ave, North Las Vegas, 89030',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV076',city:'North Las Vegas',lat:36.20699,lng:-115.1175},
+  {a:'3900 Arrowbrook Way, North Las Vegas, NV 89032',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV079',city:'North Las Vegas',lat:36.2623,lng:-115.13158},
+  {a:'3919 Blue Coral Dr North Las Vegas, NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV080',city:'North Las Vegas',lat:36.26033,lng:-115.12977},
+  {a:'829 Camden Yard Ct, North Las Vegas, NV 89030, USA',c:'Ricardo / Jenny (Rocca\'s)',t:'Hot Tub',code:'NVNV082',city:'North Las Vegas',lat:36.19587,lng:-115.11148},
+  {a:'4342 Valley Regents Drive, North Las Vegas, NV 89032',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV086',city:'North Las Vegas',lat:36.28263,lng:-115.13449},
+  {a:'1316 Wizard Ave, North Las Vegas, NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV089',city:'North Las Vegas',lat:36.26389,lng:-115.12849},
+  {a:'5713 Coral Sun St, North Las Vegas, NV 89031, USA',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV090',city:'North Las Vegas',lat:36.26187,lng:-115.13294},
+  {a:'3400 E Colton Ave North Las Vegas 89030',c:'Ricardo / Jenny (Rocca\'s)',t:'Non-Heated Pool, Hot Tub',code:'NVNV091',city:'North Las Vegas',lat:36.21243,lng:-115.10677},
+  {a:'645 Turtleback Dr, North Las Vegas, NV 89031',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV093',city:'North Las Vegas',lat:36.26509,lng:-115.13401},
+  {a:'3603 Greenwick Dr North Las Vegas, NV 89032',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV094',city:'North Las Vegas',lat:36.26531,lng:-115.13634},
+  {a:'3108 Emmons Avenue North Las Vegas, Nevada 89030',c:'Ricardo / Jenny (Rocca\'s)',t:'Non-Heated Pool, Hot Tub',code:'NVNV096',city:'North Las Vegas',lat:36.198,lng:-115.09719},
+  {a:'1415 Helen Ave North Las Vegas, NV 89030, USA',c:'Ricardo / Jenny (Rocca\'s)',t:'Non-Heated Pool, Hot Tub',code:'NVNV105',city:'North Las Vegas',lat:36.20936,lng:-115.10398},
+  {a:'1812 Renada Cir, North Las Vegas, NV 89030',c:'Ricardo / Jenny (Rocca\'s)',t:'Hot Tub, Heated Pool',code:'NVNV106',city:'North Las Vegas',lat:36.21414,lng:-115.10381},
+  {a:'1004 Stone River Drive, North Las Vegas, NV 89030',c:'Ricardo / Jenny (Rocca\'s)',t:'Spa, Heated Pool',code:'NVNV109',city:'North Las Vegas',lat:36.19843,lng:-115.11405},
+  {a:'616 Marcella Ave, North Las Vegas, NV 89030',c:'Ricardo / Jenny (Rocca\'s)',t:'Hot Tub, Heated Pool',code:'NVNV110',city:'North Las Vegas',lat:36.19547,lng:-115.11744},
+  {a:'1374 Winter Solstice Ave, Henderson, NV 89014',c:'Eric - All Seasons Pool Service',t:'Non-Heated Pool',code:'NVHD11',city:'Henderson',lat:36.0371,lng:-115.05856},
+  {a:'875 Scarlet Ave, Henderson, NV 89002',c:'Eric - All Seasons Pool Service',t:'Non-Heated Pool, Hot Tub',code:'NVHD13',city:'Henderson',lat:36.02647,lng:-114.99779},
+  {a:'209 Ash St, Henderson, NV 89015',c:'Eric - All Seasons Pool Service',t:'Spa, Heated Pool',code:'NVHD14',city:'Henderson',lat:36.0407,lng:-114.97837},
+  {a:'40 Tidwell Ln, Henderson, NV 89074',c:'Eric - All Seasons Pool Service',t:'Spa, Heated Pool',code:'NVHD15',city:'Henderson',lat:36.05028,lng:-115.05615},
+  {a:'220 Red Horizon Terrace, 89015, Henderson, NV, US',c:'Eric - All Seasons Pool Service',t:'Heated Pool',code:'NVHD16',city:'Henderson',lat:36.02657,lng:-114.98114},
+  {a:'1060 Royal Skyline St, Henderson, NV 89002',c:'Eric - All Seasons Pool Service',t:'Non-Heated Pool',code:'NVHD17',city:'Henderson',lat:36.02839,lng:-114.98127},
+  {a:'1079 Silver Star St, Henderson, NV 89002',c:'Eric - All Seasons Pool Service',t:'Non-Heated Pool',code:'NVHD18',city:'Henderson',lat:36.01857,lng:-114.99389},
+  {a:'601 Hitchen Post Dr, Henderson, NV 89011',c:'Eric - All Seasons Pool Service',t:'Non-Heated Pool',code:'NVHD19',city:'Henderson',lat:36.03301,lng:-115.03861},
+  {a:'2574 Sundew Ave, Henderson, NV 89052',c:'Eric - All Seasons Pool Service',t:'Spa, Heated Pool',code:'NVHD20',city:'Henderson',lat:36.00251,lng:-115.11048},
+  {a:'852 Vermillion Dr, Henderson, NV 89002',c:'Eric - All Seasons Pool Service',t:'Non-Heated Pool, Hot Tub',code:'NVHD21',city:'Henderson',lat:36.03093,lng:-114.9949},
+  {a:'1024 Skysail Dr, Henderson, NV 89011',c:'Eric - All Seasons Pool Service',t:'Spa, Heated Pool',code:'NVHD23',city:'Henderson',lat:36.0353,lng:-115.03662},
+  {a:'235 Mariposa Way, Henderson, NV 89015',c:'Eric - All Seasons Pool Service',t:'Spa, Heated Pool',code:'NVHD26',city:'Henderson',lat:36.02966,lng:-114.99173},
+  {a:'608 Burton St, Henderson, NV 89015',c:'Eric - All Seasons Pool Service',t:'Hot Tub',code:'NVHD27',city:'Henderson',lat:36.03709,lng:-114.99145},
+  {a:'3789 South Topawa St, Las Vegas, NV 89103',c:'Eric - All Seasons Pool Service',t:'Non-Heated Pool',code:'NVLV08',city:'Las Vegas',lat:36.11603,lng:-115.21163},
+  {a:'5673 Sage Pines Dr Las Vegas Nevada 89118',c:'Eric - All Seasons Pool Service',t:'Hot Tub',code:'NVLV21',city:'Las Vegas',lat:36.0688,lng:-115.20849},
+  {a:'5816 W Cherokee Ave, Las Vegas, NV 89103',c:'Eric - All Seasons Pool Service',t:'Non-Heated Pool',code:'NVLV26',city:'Las Vegas',lat:36.10842,lng:-115.22427},
+  {a:'901 Palo Verde Dr, Henderson, NV 89015',c:'Eric - All Seasons Pool Service',t:'Spa, Hot Tub, Heated Pool',code:'NVHD33',city:'Henderson',lat:36.03883,lng:-114.99812},
+  {a:'4420 Millrun Ct, North Las Vegas, NV 89032',c:'Eric - All Seasons Pool Service',t:'Spa, Heated Pool',code:'NVNV022',city:'North Las Vegas',lat:36.27023,lng:-115.14835},
+  {a:'225 Bismark Way, Henderson, NV 89015',c:'Eric - All Seasons Pool Service',t:'Spa, Heated Pool',code:'NVHD35',city:'Henderson',lat:36.03769,lng:-114.99752},
+  {a:'844 Hideaway Ter, Henderson, NV 89002',c:'Eric - All Seasons Pool Service',t:'Spa, Heated Pool',code:'NVHD09',city:'Henderson',lat:36.0181,lng:-114.98749},
+  {a:'2845 Montessouri St, Las Vegas, NV 89117',c:'Eric - All Seasons Pool Service',t:'Non-Heated Pool, Hot Tub',code:'NVLV99',city:'Las Vegas',lat:36.14988,lng:-115.27047},
+  {a:'3412 Tabor Ave, North Las Vegas, NV 89030',c:'Eric - All Seasons Pool Service',t:'Non-Heated Pool, Hot Tub',code:'NVNV102',city:'North Las Vegas',lat:36.19954,lng:-115.10937},
+  {a:'6882 Palmyra Ave, Las Vegas, NV 89146',c:'Eric - All Seasons Pool Service',t:'Non-Heated Pool',code:'NVLV110',city:'Las Vegas',lat:36.14872,lng:-115.24339},
+  {a:'9865 Risto Ct, Las Vegas, NV 89148',c:'Eric - All Seasons Pool Service',t:'Hot Tub, Heated Pool',code:'NVLV11',city:'Las Vegas',lat:36.06847,lng:-115.31497},
+  {a:'6417 Peppermill Dr. Las Vegas NV 89146',c:'Eric - All Seasons Pool Service',t:'Spa, Heated Pool',code:'NVLV12',city:'Las Vegas',lat:36.13976,lng:-115.24141},
+  {a:'6565 Banbridge Dr, Las Vegas, NV 89103',c:'Eric - All Seasons Pool Service',t:'Spa, Heated Pool',code:'NVLV39',city:'Las Vegas',lat:36.09824,lng:-115.21954},
+  {a:'618 Valley View Dr, Henderson, NV 89002',c:'Eric - All Seasons Pool Service',t:'Non-Heated Pool',code:'NVHD10',city:'Henderson',lat:36.01264,lng:-114.98912},
+  {a:'3126 Alfa Romero Ave, North Las Vegas, NV 89031',c:'Dave',t:'Hot Tub',code:'NVNV024',city:'North Las Vegas',lat:36.25923,lng:-115.1193},
+  {a:'1 Fiesta Henderson Blvd, Henderson, NV 89015',c:'Dave',t:'Non-Heated Pool, Hot Tub',code:'NVHD36',city:'Henderson',lat:36.02948,lng:-114.98313},
+  {a:'410 Heather Dr, Henderson, NV 89002, USA',c:'Dave',t:'Spa, Heated Pool',code:'NVHD37',city:'Henderson',lat:36.03144,lng:-114.98381},
+  {a:'1333 Barberry Ct, Henderson, NV 89002',c:'Dave',t:'Hot Tub',code:'NVHD38',city:'Henderson',lat:36.01995,lng:-114.98305},
+  {a:'321 Brookshire St, Henderson, NV 89015',c:'Dave',t:'Non-Heated Pool',code:'NVHD39',city:'Henderson',lat:36.0406,lng:-114.98622},
+  {a:'816 Grape Vine Ave Henderson NV 89002',c:'Diego',t:'Hot Tub',code:'NVHD32',city:'Henderson',lat:36.02434,lng:-114.99699},
+  {a:'5560 W Oquendo Rd., Las Vegas, NV 89118',c:'Diego',t:'Non-Heated Pool',code:'NVLV56',city:'Las Vegas',lat:36.05908,lng:-115.21334},
+  {a:'1520 Golden Sea Ln, North Las Vegas, NV 89032',c:'Diego',t:'Hot Tub',code:'NVNV050',city:'North Las Vegas',lat:36.27426,lng:-115.1391},
+  {a:'3824 W Red Coach Dr, North Las Vegas, NV 89031',c:'Diego',t:'Hot Tub',code:'NVNV095',city:'North Las Vegas',lat:36.25306,lng:-115.13153},
+  {a:'1113 Coral Crystal CT North Las Vegas 89032',c:'Diego',t:'Spa, Heated Pool',code:'NVNV097',city:'North Las Vegas',lat:36.2778,lng:-115.13001},
+  {a:'1737 W Nelson Ave, North Las Vegas, NV 89032, USA',c:'Diego',t:'Spa, Heated Pool',code:'NVNV098',city:'North Las Vegas',lat:36.27359,lng:-115.13477},
+  {a:'3111 W Hammer Ln, North Las Vegas 89031',c:'Diego',t:'Non-Heated Pool, Hot Tub',code:'NVNV100',city:'North Las Vegas',lat:36.2606,lng:-115.11356},
+  {a:'1648 Adobe Frost Court, Las Vegas',c:'Diego',t:'Hot Tub',code:'NVLV103 -  Adobe Frost',city:'Las Vegas',lat:36.11936,lng:-115.18204},
+  {a:'3921 Shadow Wood Ave, Las Vegas, NV 89121',c:'Diego',t:'Spa, Heated Pool',code:'NVLV104 - Shadow Wood',city:'Las Vegas',lat:36.09012,lng:-115.07655},
+  {a:'3409 Judson Ave, North Las Vegas, NV 89030',c:'Diego',t:'Spa, Heated Pool',code:'NVNV103',city:'North Las Vegas',lat:36.19508,lng:-115.11311},
+  {a:'1908 Palmer, North Las Vegas 89030',c:'Diego',t:'Spa, Heated Pool',code:'NVNV112',city:'North Las Vegas',lat:36.20124,lng:-115.10202},
+  {a:'3600 Reynolds Ave, North Las Vegas, NV 89030',c:'Diego',t:'Non-Heated Pool',code:'NVNV113',city:'North Las Vegas',lat:36.19969,lng:-115.11221},
+  {a:'3520 Flower Ave, North Las Vegas, NV 89030',c:'Diego',t:'Non-Heated Pool, Hot Tub',code:'NVNV117',city:'North Las Vegas',lat:36.21006,lng:-115.10552},
+  {a:'4025 Cotton Seed Ct, North Las Vegas, NV 89031',c:'Jackpot Pools',t:'Spa, Heated Pool',code:'NVNV039',city:'North Las Vegas',lat:36.25517,lng:-115.13056},
+  {a:'4734 Rockpine Drive, North Las Vegas, NV 89081',c:'Jackpot Pools',t:'Spa, Heated Pool',code:'NVNV040',city:'North Las Vegas',lat:36.30918,lng:-115.16245},
+  {a:'4433 Cinema Ave, North Las Vegas, NV 89031',c:'Jackpot Pools',t:'Non-Heated Pool',code:'NVNV042',city:'North Las Vegas',lat:36.26022,lng:-115.11421},
+  {a:'1949 W Hammer Ln, North Las Vegas, NV 89031',c:'Jackpot Pools',t:'Spa, Heated Pool',code:'NVNV043',city:'North Las Vegas',lat:36.2515,lng:-115.11411},
+  {a:'4502 Monitor Way, North Las Vegas, NV 89031',c:'Jackpot Pools',t:'Non-Heated Pool, Hot Tub',code:'NVNV054',city:'North Las Vegas',lat:36.2589,lng:-115.13191},
+  {a:'4315 Totano Drive, North Las Vegas, NV 89032',c:'Jackpot Pools',t:'Non-Heated Pool',code:'NVNV060',city:'North Las Vegas',lat:36.2735,lng:-115.15008},
+  {a:'4417 Norma Jean Ln, North Las Vegas, NV 89031',c:'Jackpot Pools',t:'Spa, Heated Pool',code:'NVNV077',city:'North Las Vegas',lat:36.25839,lng:-115.1175},
+  {a:'2523 Hollow Oak Ave, North Las Vegas NV 89031',c:'Jackpot Pools',t:'Spa, Heated Pool',code:'NVNV087',city:'North Las Vegas',lat:36.2664,lng:-115.12995},
+  {a:'824 Yankee Ave, North Las Vegas. NV 89030',c:'Jackpot Pools',t:'Spa, Heated Pool',code:'NVNV088',city:'North Las Vegas',lat:36.20806,lng:-115.10259},
+  {a:'5924 Kenmore St North Las Vegas, NV 89031',c:'Jackpot Pools',t:'Spa, Heated Pool',code:'NVNV092',city:'North Las Vegas',lat:36.25494,lng:-115.13263},
+  {a:'2413 Prime Advantage Ave, North Las Vegas NV, 89032',c:'Jackpot Pools',t:'Non-Heated Pool, Hot Tub',code:'NVNV107',city:'North Las Vegas',lat:36.26653,lng:-115.12977},
+  {a:'4228 Lily Glen Ct North Las Vegas NV 89032',c:'Jackpot Pools',t:'Spa, Heated Pool',code:'NVNV111',city:'North Las Vegas',lat:36.26299,lng:-115.13661},
+  {a:'1817 Vaccaro Pl, Henderson, NV 89074',c:'Bob',t:'Spa, Heated Pool',code:'NVHD02',city:'Henderson',lat:36.05114,lng:-115.04981},
+  {a:'1930 Golden Shadow Ct, Henderson, NV 89002',c:'Bob',t:'Non-Heated Pool',code:'NVHD03',city:'Henderson',lat:36.01267,lng:-114.99557},
+  {a:'2071 Pinion Springs Dr, Henderson, NV 89074',c:'Bob',t:'Non-Heated Pool',code:'NVHD04',city:'Henderson',lat:36.05561,lng:-115.06439},
+  {a:'206 Glacier Dr, Henderson, NV 89074',c:'Bob',t:'Heated Pool',code:'NVHD07',city:'Henderson',lat:36.04712,lng:-115.05246},
+  {a:'1921 Coralino Dr, Henderson, NV 89074',c:'Bob',t:'Spa, Heated Pool',code:'NVHD08',city:'Henderson',lat:36.04411,lng:-115.05737},
+  {a:'2516 E Webb Ave, North Las Vegas, NV 89030',c:'Bob',t:'Spa, Heated Pool',code:'NVNV084',city:'North Las Vegas',lat:36.21077,lng:-115.10747},
+  {a:'6692 Steprock Ct, Las Vegas, NV 89103',c:'Bob',t:'Spa, Heated Pool',code:'NVLV94',city:'Las Vegas',lat:36.11244,lng:-115.22391},
+  {a:'2512 Taylor Avenue, North Las Vegas, Nevada 89030',c:'Bob',t:'Spa, Heated Pool',code:'NVNV099',city:'North Las Vegas',lat:36.20618,lng:-115.10738},
+  {a:'1610 E Carey Avenue, North Las Vegas Nevada 89030',c:'Bob',t:'Heated Pool',code:'NVNV101',city:'North Las Vegas',lat:36.20985,lng:-115.10825},
+  {a:'5314 Styers St, North Las Vegas, NV 89031',c:'Big Blue Pools',t:'Non-Heated Pool, Hot Tub',code:'',city:'North Las Vegas',lat:36.26578,lng:-115.13393},
+  {a:'5042 Saluda Circle, Las Vegas NV 89118',c:'Big Blue Pools',t:'Non-Heated Pool',code:'',city:'Las Vegas',lat:36.08075,lng:-115.21577},
+  {a:'5172 S Placentia Pkwy, Las Vegas, NV 89118',c:'Big Blue Pools',t:'Spa, Heated Pool',code:'',city:'Las Vegas',lat:36.07348,lng:-115.20835},
+  {a:'120 E Country Club Dr, Henderson, NV 89015',c:'Big Blue Pools',t:'Non-Heated Pool',code:'',city:'Henderson',lat:36.03843,lng:-114.98719},
+  {a:'177 Kachina Dr, Henderson NV 89074',c:'Big Blue Pools',t:'Heated Pool - SPA',code:'',city:'Henderson',lat:36.05828,lng:-115.05925},
+  {a:'1590 Latigo Dr. Henderson, NV 89002',c:'Big Blue Pools',t:'Heated Pool - SPA',code:'',city:'Henderson',lat:36.01355,lng:-114.98403},
+  {a:'5172 S Placentia Pkwy, Las Vegas, NV 89118',c:'Big Blue Pools',t:'Spa, Heated Pool',code:'',city:'Las Vegas',lat:36.07348,lng:-115.20835},
+  {a:'1641 Equestrian Dr. Henderson NV 89002',c:'Big Blue Pools',t:'Non-Heated Pool',code:'',city:'Henderson',lat:36.03402,lng:-114.99762},
+  {a:'336 Waterwheel Falls Drive, Henderson, NV 89015',c:'Big Blue Pools',t:'Spa, Heated Pool',code:'',city:'Henderson',lat:36.04062,lng:-114.98864},
+  {a:'2575 South Tenaya Way, Las Vegas NV, 89117',c:'Homeowner / Other',t:'Non-Heated Pool, Hot Tub',code:'NVLV73',city:'Las Vegas',lat:36.14887,lng:-115.27929},
+  {a:'8074 Coronado Coast St, Las Vegas, NV 89139',c:'Homeowner / Other',t:'Spa, Heated Pool',code:'NVLV100',city:'Las Vegas',lat:36.02369,lng:-115.23492},
+];
+
+const CO = {
+  "Ricardo / Jenny (Rocca's)":     {clr:"#1D9E75",bg:"#E1F5EE",tx:"#085041"},
+  "Eric - All Seasons Pool Service":{clr:"#2776C6",bg:"#E6F1FB",tx:"#0C447C"},
+  "Dave":                           {clr:"#BA7517",bg:"#FAEEDA",tx:"#633806"},
+  "Diego":                          {clr:"#D85A30",bg:"#FAECE7",tx:"#4A1B0C"},
+  "Jackpot Pools":                  {clr:"#7F77DD",bg:"#EEEDFE",tx:"#26215C"},
+  "Bob":                            {clr:"#C2436A",bg:"#FBEAF0",tx:"#4B1528"},
+  "Big Blue Pools":                 {clr:"#185FA5",bg:"#DDE9F7",tx:"#042C53"},
+  "Homeowner / Other":              {clr:"#4A8A1A",bg:"#EAF3DE",tx:"#173404"},
+};
+
+/* ── MAP ───────────────────────────────────────────────────── */
+const canvas = document.getElementById('mapCanvas');
+const ctx    = canvas.getContext('2d');
+const wrap   = document.getElementById('mapWrap');
+const tip    = document.getElementById('tip');
+
+const B = {minLat:35.96,maxLat:36.36,minLng:-115.37,maxLng:-114.91};
+let W=0, H=0, activeCo=null, hovered=null;
+
+function resize(){
+  W = wrap.clientWidth; H = wrap.clientHeight;
+  canvas.width=W; canvas.height=H; draw();
+}
+
+function proj(lat,lng){
+  return [
+    ((lng-B.minLng)/(B.maxLng-B.minLng))*W,
+    H-((lat-B.minLat)/(B.maxLat-B.minLat))*H
+  ];
+}
+
+function draw(){
+  if(!W||!H) return;
+  ctx.clearRect(0,0,W,H);
+
+  // BG
+  ctx.fillStyle='#d4e6c8'; ctx.fillRect(0,0,W,H);
+
+  // grid
+  ctx.strokeStyle='#bfd4b5'; ctx.lineWidth=.5;
+  for(let i=0;i<=14;i++){
+    let x=(i/14)*W; ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();
+    let y=(i/14)*H; ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();
+  }
+
+  // city halos
+  [
+    {n:"HENDERSON",      lat:36.025,lng:-114.995,rx:.06,ry:.05},
+    {n:"LAS VEGAS",      lat:36.115,lng:-115.19, rx:.09,ry:.06},
+    {n:"NORTH LAS VEGAS",lat:36.245,lng:-115.13, rx:.08,ry:.055},
+  ].forEach(z=>{
+    const [cx,cy]=proj(z.lat,z.lng);
+    const rX=z.rx*(W/(B.maxLng-B.minLng))*2.5;
+    const rY=z.ry*(H/(B.maxLat-B.minLat))*2;
+    ctx.beginPath(); ctx.ellipse(cx,cy,rX,rY,0,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,255,255,.11)'; ctx.fill();
+    ctx.strokeStyle='rgba(170,200,155,.45)'; ctx.lineWidth=1.5;
+    ctx.setLineDash([5,4]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.font=`600 ${Math.max(9,W/100)}px Inter`;
+    ctx.fillStyle='#7ea870'; ctx.textAlign='center';
+    ctx.fillText(z.n,cx,cy+rY+14);
+  });
+
+  // dots — dimmed layer
+  if(activeCo){
+    PROPERTIES.filter(p=>p.c!==activeCo).forEach(p=>{
+      const [x,y]=proj(p.lat,p.lng);
+      ctx.beginPath(); ctx.arc(x,y,5,0,Math.PI*2);
+      ctx.fillStyle='rgba(140,140,140,.15)'; ctx.fill();
+    });
+  }
+
+  // dots — active layer
+  const show=activeCo?PROPERTIES.filter(p=>p.c===activeCo):PROPERTIES;
+  show.forEach(p=>{
+    const [x,y]=proj(p.lat,p.lng);
+    const clr=(CO[p.c]||{clr:'#888'}).clr;
+    const r=hovered===p?9:6;
+    ctx.beginPath(); ctx.arc(x,y,r+2.5,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,255,255,.5)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle=clr; ctx.fill();
+    if(hovered===p){
+      ctx.beginPath(); ctx.arc(x,y,r+3.5,0,Math.PI*2);
+      ctx.strokeStyle=clr; ctx.lineWidth=1.5; ctx.stroke();
+    }
+  });
+
+  // compass
+  const [cpx,cpy]=[W-42,42];
+  ctx.beginPath(); ctx.arc(cpx,cpy,17,0,Math.PI*2);
+  ctx.fillStyle='rgba(255,255,255,.88)'; ctx.fill();
+  ctx.font='bold 9px Inter'; ctx.fillStyle='#1a2d4a'; ctx.textAlign='center';
+  ctx.fillText('N',cpx,cpy-5);
+  ctx.beginPath();
+  ctx.moveTo(cpx,cpy-14);ctx.lineTo(cpx-5,cpy+3);ctx.lineTo(cpx,cpy-1);ctx.lineTo(cpx+5,cpy+3);
+  ctx.closePath(); ctx.fillStyle='#1a2d4a'; ctx.fill();
+
+  // scale bar
+  const bx=18,by=H-20;
+  ctx.fillStyle='rgba(255,255,255,.75)'; ctx.fillRect(bx-4,by-13,80,18);
+  ctx.strokeStyle='#1a2d4a'; ctx.lineWidth=2; ctx.setLineDash([]);
+  ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+72,by);ctx.stroke();
+  [bx,bx+72].forEach(x=>{ctx.beginPath();ctx.moveTo(x,by-4);ctx.lineTo(x,by+4);ctx.stroke();});
+  ctx.font='9px Inter'; ctx.fillStyle='#1a2d4a'; ctx.textAlign='center';
+  ctx.fillText('≈ 5 miles',bx+36,by-4);
+}
+
+/* ── MOUSE ─────────────────────────────────────────────────── */
+canvas.addEventListener('mousemove',e=>{
+  const r=canvas.getBoundingClientRect();
+  const mx=(e.clientX-r.left)*(canvas.width/r.width);
+  const my=(e.clientY-r.top)*(canvas.height/r.height);
+  const pool=activeCo?PROPERTIES.filter(p=>p.c===activeCo):PROPERTIES;
+  let hit=null,best=999;
+  pool.forEach(p=>{
+    const[x,y]=proj(p.lat,p.lng),d=Math.hypot(mx-x,my-y);
+    if(d<best){best=d;hit=p;}
+  });
+  if(hit&&best<14){
+    const changed=hovered!==hit;
+    hovered=hit;
+    if(changed) draw();
+    const co=CO[hit.c]||{clr:'#888'};
+    tip.style.borderLeftColor=co.clr;
+    tip.style.opacity='1';
+    tip.innerHTML=`
+      <div class="tip-co" style="color:${co.clr}">${hit.c}</div>
+      <div class="tip-addr">${hit.a}</div>
+      <div class="tip-type">${hit.t}</div>
+      ${hit.code?`<div class="tip-code">Code: ${hit.code}</div>`:''}
+    `;
+    const wr=wrap.getBoundingClientRect();
+    let tx=e.clientX-wr.left+14, ty=e.clientY-wr.top-55;
+    if(tx+280>wr.width) tx-=300;
+    if(ty<0) ty=8;
+    tip.style.left=tx+'px'; tip.style.top=ty+'px';
+    canvas.style.cursor='pointer';
+  } else {
+    if(hovered){hovered=null;draw();}
+    tip.style.opacity='0';
+    canvas.style.cursor='default';
+  }
+});
+canvas.addEventListener('mouseleave',()=>{
+  tip.style.opacity='0'; hovered=null; draw();
+});
+
+/* ── SIDEBAR ───────────────────────────────────────────────── */
+function buildCoList(filter=''){
+  const list=document.getElementById('coList');
+  list.innerHTML='';
+  const grp={};
+  PROPERTIES.forEach(p=>{if(!grp[p.c])grp[p.c]=[];grp[p.c].push(p);});
+  let entries=Object.entries(grp).sort((a,b)=>b[1].length-a[1].length);
+  if(filter){
+    // flatten search
+    const flt=filter.toLowerCase();
+    const hits=PROPERTIES.filter(p=>p.a.toLowerCase().includes(flt)||p.code.toLowerCase().includes(flt));
+    hits.forEach(p=>{
+      const co=CO[p.c]||{clr:'#888'};
+      const d=document.createElement('div');
+      d.className='prop-item';
+      d.innerHTML=`
+        <div style="font-size:10px;font-weight:700;color:${co.clr};text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px">${p.c}</div>
+        <div class="prop-addr">${p.a}</div>
+        <div class="prop-meta">${p.code?`<span class="prop-code">${p.code}</span>`:''}${p.t}</div>
+      `;
+      d.onclick=()=>selectCo(p.c);
+      list.appendChild(d);
+    });
+    return;
+  }
+  entries.forEach(([name,props])=>{
+    const co=CO[name]||{clr:'#888'};
+    const d=document.createElement('div');
+    d.className='co-item'+(activeCo===name?' active':'');
+    d.style.setProperty('--c',co.clr);
+    d.innerHTML=`
+      <div class="co-dot" style="background:${co.clr}"></div>
+      <div class="co-name">${name}</div>
+      <div class="co-badge">${props.length}</div>
+    `;
+    d.onclick=()=>selectCo(name);
+    list.appendChild(d);
+  });
+}
+
+function selectCo(name){
+  activeCo=name;
+  document.getElementById('btnAll').classList.remove('on');
+  buildCoList();
+
+  const props=PROPERTIES.filter(p=>p.c===name);
+  const co=CO[name]||{clr:'#888'};
+  const cityCount={};
+  props.forEach(p=>{cityCount[p.city]=(cityCount[p.city]||0)+1;});
+
+  document.getElementById('coHeader').innerHTML=`
+    <div class="co-header-name" style="color:${co.clr}">${name}</div>
+    <div class="co-stats">
+      ${Object.entries(cityCount).map(([c,n])=>`<div class="co-stat">${c} <b>${n}</b></div>`).join('')}
+    </div>
+  `;
+
+  const pl=document.getElementById('propList'); pl.innerHTML='';
+  props.forEach(p=>{
+    const d=document.createElement('div');
+    d.className='prop-item';
+    d.innerHTML=`
+      <div class="prop-addr">${p.a}</div>
+      <div class="prop-meta">${p.code?`<span class="prop-code">${p.code}</span>`:''}${p.t}</div>
+    `;
+    d.onclick=()=>{
+      document.querySelectorAll('.prop-item').forEach(x=>x.classList.remove('hl'));
+      d.classList.add('hl');
+    };
+    pl.appendChild(d);
+  });
+
+  document.getElementById('view-cos').style.display='none';
+  const vp=document.getElementById('view-props');
+  vp.style.display='flex'; vp.style.flexDirection='column'; vp.style.height='100%';
+  draw();
+}
+
+function showAll(){
+  activeCo=null;
+  document.getElementById('btnAll').classList.add('on');
+  document.getElementById('view-props').style.display='none';
+  document.getElementById('view-cos').style.display='flex';
+  document.getElementById('view-cos').style.flexDirection='column';
+  document.getElementById('view-cos').style.height='100%';
+  document.getElementById('srch').value='';
+  buildCoList();
+  draw();
+}
+
+function onSearch(){
+  buildCoList(document.getElementById('srch').value);
+}
+
+/* ── INIT ──────────────────────────────────────────────────── */
+const total=PROPERTIES.length;
+const coCount=new Set(PROPERTIES.map(p=>p.c)).size;
+document.getElementById('tot').textContent=total;
+document.getElementById('cos').textContent=coCount;
+document.getElementById('datebadge').innerHTML=
+  `<span style="color:#8ab0cc">Prepared</span> ${new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}`;
+
+buildCoList();
+resize();
+window.addEventListener('resize',resize);
+</script>
+</body>
+</html>
